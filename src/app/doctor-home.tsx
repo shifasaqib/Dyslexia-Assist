@@ -8,13 +8,10 @@ import { colors, fonts } from '../constants/theme';
 import { logOut } from '../lib/auth';
 import { supabase } from '../lib/supabase';
 
-// IMAGE PATHS: change this line if you rename or move the image
 const LOGO = require('../../assets/images/logo.png');
 
 const OUTLINE = [[-2, 0], [2, 0], [0, -2], [0, 2], [-2, -2], [2, -2], [-2, 2], [2, 2]];
 
-// If the name already starts with "Dr." or "Dr ", remove it,
-// so the greeting does not say "Dr. Dr. Ali".
 const withoutDr = (fullName: string) => fullName.replace(/^(dr\.\s*|dr\s+)/i, '');
 
 export default function DoctorHome() {
@@ -22,7 +19,6 @@ export default function DoctorHome() {
   const [name, setName] = useState('');
   const [leaving, setLeaving] = useState(false);
 
-  // Read the doctor's name from the doctors table.
   useEffect(() => {
     (async () => {
       const { data: auth } = await supabase.auth.getSession();

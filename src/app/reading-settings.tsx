@@ -17,18 +17,10 @@ import { colors, fonts } from '../constants/theme';
 import { getChosenChild } from '../lib/child';
 import { supabase } from '../lib/supabase';
 
-// IMAGE PATHS: change this line if you rename or move the image
 const LOGO = require('../../assets/images/logo.png');
-
-/* =====================================================================
-   1. READING SETTINGS (shared with the reading screen and Home)
-   Uses only the existing reading_settings columns:
-   font, text_size, letter_spacing, line_spacing.
-   ===================================================================== */
 
 export type ReadingFont = 'Lexend' | 'OpenDyslexic';
 
-// Read-aloud speed (Feature 5): 0 = Slow, 1 = Normal, 2 = Fast
 export type SpeechSpeed = 0 | 1 | 2;
 
 export type ReadingSettings = {
@@ -47,11 +39,6 @@ export const DEFAULT_SETTINGS: ReadingSettings = {
   speechSpeed: 1,
 };
 
-// The 3 read-aloud speeds (shared by the reading screen and this settings screen).
-// rate       = phone voice speed (1 = normal speed)
-// azureSpeed = which Azure speed the "tts" server makes: 0 = -50% (0.5x), 1 = -25% (0.75x)
-// playback   = how fast the Azure audio is played (0.5 = half speed, pitch corrected)
-// Azure cannot go below 0.5x, so Slow = Azure 0.5x played at 0.5 = 0.25 in total.
 export const SPEED_OPTIONS: {
   value: SpeechSpeed;
   label: string;
@@ -65,7 +52,6 @@ export const SPEED_OPTIONS: {
   { value: 2, label: 'Fast', rate: 0.75, note: '0.75x', azureSpeed: 1, playback: 1 },
 ];
 
-// The Slow speed (used by the 🔊 single word)
 export const SLOW_SPEED = SPEED_OPTIONS[0];
 
 const FONT_OPTIONS: { value: ReadingFont; label: string; family: string }[] = [
@@ -80,11 +66,9 @@ const LETTER_OPTIONS = [
 ];
 const LINE_OPTIONS = [1.5, 2.0, 2.5];
 
-// Font name for the reading text (buttons and titles always stay Lexend)
 export const readingFontFamily = (font: ReadingFont) =>
   font === 'OpenDyslexic' ? 'OpenDyslexic_Regular' : fonts.regular;
 
-// If a saved value is not one of our presets, use the closest preset
 const closest = (value: unknown, options: number[], fallback: number) => {
   const n = Number(value);
   if (!Number.isFinite(n)) return fallback;
@@ -99,7 +83,6 @@ type SettingsRow = {
   speech_speed: number | null;
 };
 
-// Only 0, 1 or 2 are allowed; anything else becomes Normal
 const toSpeechSpeed = (value: unknown): SpeechSpeed =>
   value === 0 || value === 1 || value === 2 ? value : DEFAULT_SETTINGS.speechSpeed;
 
@@ -115,8 +98,6 @@ const fromRow = (row: SettingsRow): ReadingSettings => ({
   speechSpeed: toSpeechSpeed(row.speech_speed),
 });
 
-// Small shared memory: the settings are loaded ONCE per chosen child
-// and every reading screen reads them from here.
 let cache: { childId: string; settings: ReadingSettings } | null = null;
 const listeners = new Set<() => void>();
 
@@ -125,8 +106,6 @@ const setCache = (childId: string, settings: ReadingSettings) => {
   listeners.forEach((update) => update());
 };
 
-// Load the chosen child's settings (skipped if this child is already loaded).
-// RLS allows only the parent's own children.
 export async function loadReadingSettings(childId: string): Promise<ReadingSettings> {
   if (cache?.childId === childId) return cache.settings;
 
@@ -142,8 +121,6 @@ export async function loadReadingSettings(childId: string): Promise<ReadingSetti
   return settings;
 }
 
-// Save the settings for this child. "upsert" also creates the row
-// for older children that were made before the automatic trigger existed.
 export async function saveReadingSettings(childId: string, settings: ReadingSettings) {
   const { error } = await supabase.from('reading_settings').upsert(
     {
@@ -160,8 +137,6 @@ export async function saveReadingSettings(childId: string, settings: ReadingSett
   setCache(childId, settings);
 }
 
-// Save ONLY the read-aloud speed (font and spacing stay as they are).
-// Used when the child taps Slow / Normal / Fast on the reading screen.
 export async function saveSpeechSpeed(childId: string, speechSpeed: SpeechSpeed) {
   const { error } = await supabase
     .from('reading_settings')
@@ -172,8 +147,6 @@ export async function saveSpeechSpeed(childId: string, speechSpeed: SpeechSpeed)
   }
 }
 
-// Hook for reading screens: gives the chosen child's settings
-// (defaults until they are loaded, or if loading fails).
 export function useReadingSettings(): ReadingSettings {
   const [settings, setSettings] = useState<ReadingSettings>(
     cache?.settings ?? DEFAULT_SETTINGS
@@ -188,7 +161,6 @@ export function useReadingSettings(): ReadingSettings {
         try {
           await loadReadingSettings(childId);
         } catch {
-          // keep the defaults
         }
       }
       update();
@@ -201,21 +173,11 @@ export function useReadingSettings(): ReadingSettings {
   return settings;
 }
 
-/* =====================================================================
-   2. EASY READ TEXT (always on, nothing saved)
-   - short chunks of 2 to 3 sentences with a gap between them
-   - every word is its own Text, so a word never breaks across lines
-     (and each word is ready for read-aloud highlighting later)
-   - lines of about 50 characters, never wider than the screen
-   - left aligned, word gap grows with letter spacing
-   ===================================================================== */
-
-const TARGET_CHARS = 50; // about 45 to 55 characters per line
-const MAX_TEXT_SCALE = 1.5; // phone large-text setting may grow text up to 1.5x
-const LONG_CHUNK = 160; // a chunk stops at 2 sentences when it is already this long
+const TARGET_CHARS = 50;
+const MAX_TEXT_SCALE = 1.5;
+const LONG_CHUNK = 160;
 const SENTENCE = /[^.!?]+(?:[.!?]+["'”’)\]]*|$)/g;
 
-// Split text into chunks (2 or 3 sentences each), each chunk is a list of words
 export function makeChunks(text: string): string[][] {
   const chunks: string[][] = [];
   for (const paragraph of text.split(/\n\s*\n/)) {
@@ -241,13 +203,10 @@ export function makeChunks(text: string): string[][] {
   return chunks;
 }
 
-// Split one word into tappable pieces: the word part and its . , ! ? : ; marks.
-// "end."  -> [end] [.]      "$20." -> [$20] [.]      quotes/brackets stay with the word.
-// punct = true for a mark that can be tapped on its own.
 const PUNCT = /[.,!?:;]/;
 export function splitPunctuation(word: string): { text: string; punct: boolean }[] {
   const first = word.search(/[A-Za-z0-9]/);
-  if (first < 0) return [{ text: word, punct: false }]; // only symbols: one piece
+  if (first < 0) return [{ text: word, punct: false }];
   let last = word.length - 1;
   while (!/[A-Za-z0-9]/.test(word[last])) last -= 1;
 
@@ -271,16 +230,12 @@ export function EasyReadText({
 }: {
   text: string;
   settings: ReadingSettings;
-  // Optional: tap a word (word, its number in the whole text). Not set = words are not tappable.
   onWordPress?: (word: string, index: number) => void;
-  // Optional (read aloud): number of the word being spoken (0 = first word). It gets a yellow background.
   highlightWord?: number | null;
 }) {
   const { fontScale } = useWindowDimensions();
   const [boxWidth, setBoxWidth] = useState(0);
   const chunks = useMemo(() => makeChunks(text), [text]);
-  // Number of the first word in each chunk, so every word keeps ONE number
-  // across the whole text (used by both the word tap and the read-aloud highlight)
   const chunkStarts = useMemo(() => {
     let count = 0;
     return chunks.map((words) => {
@@ -292,7 +247,6 @@ export function EasyReadText({
 
   const scale = Math.min(fontScale, MAX_TEXT_SCALE);
   const shownSize = settings.textSize * scale;
-  // Rough width of one letter for this font, size and letter spacing
   const charWidth =
     shownSize * (settings.font === 'OpenDyslexic' ? 0.62 : 0.55) + settings.letterSpacing;
   const lineWidth = boxWidth > 0 ? Math.min(boxWidth, charWidth * TARGET_CHARS) : undefined;
@@ -328,8 +282,7 @@ export function EasyReadText({
                   textBreakStrategy="simple"
                 >
                   {onWordPress
-                    ? // Tappable pieces: the word opens the word popup,
-                      // a . , ! ? : ; mark opens a popup for that mark
+                    ?
                       splitPunctuation(word).map((piece, k) => (
                         <Text
                           key={k}
@@ -352,13 +305,8 @@ export function EasyReadText({
 const easyStyles = StyleSheet.create({
   chunk: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start' },
   word: { color: colors.navy, textAlign: 'left' },
-  // The word being read aloud
   spoken: { backgroundColor: colors.yellow, borderRadius: 6, overflow: 'hidden' },
 });
-
-/* =====================================================================
-   3. READING SETTINGS SCREEN
-   ===================================================================== */
 
 const OUTLINE = [[-2, 0], [2, 0], [0, -2], [0, 2], [-2, -2], [2, -2], [-2, 2], [2, 2]];
 const TITLE = 'Reading Settings';
@@ -401,7 +349,6 @@ export default function ReadingSettingsScreen() {
     setSaved(false);
   };
 
-  // Reset only changes the choices on screen. SAVE stores them.
   const handleReset = () => change(DEFAULT_SETTINGS);
 
   const handleSave = async () => {
@@ -464,13 +411,11 @@ export default function ReadingSettingsScreen() {
             <ActivityIndicator size="large" color={colors.orangeDark} style={styles.loader} />
           ) : (
             <>
-              {/* Live preview */}
               <View style={styles.preview}>
                 <Text style={styles.previewLabel}>PREVIEW</Text>
                 <EasyReadText text={SAMPLE} settings={draft} />
               </View>
 
-              {/* Font */}
               <Text style={styles.sectionTitle}>Font</Text>
               <View style={styles.row}>
                 {FONT_OPTIONS.map((o) => (
@@ -490,7 +435,6 @@ export default function ReadingSettingsScreen() {
                 ))}
               </View>
 
-              {/* Text size */}
               <Text style={styles.sectionTitle}>Text size</Text>
               <View style={styles.row}>
                 {SIZE_OPTIONS.map((size) => (
@@ -513,7 +457,6 @@ export default function ReadingSettingsScreen() {
                 ))}
               </View>
 
-              {/* Letter spacing */}
               <Text style={styles.sectionTitle}>Letter spacing</Text>
               <View style={styles.row}>
                 {LETTER_OPTIONS.map((o) => (
@@ -536,7 +479,6 @@ export default function ReadingSettingsScreen() {
                 ))}
               </View>
 
-              {/* Line spacing */}
               <Text style={styles.sectionTitle}>Line spacing</Text>
               <View style={styles.row}>
                 {LINE_OPTIONS.map((value) => (
@@ -553,7 +495,6 @@ export default function ReadingSettingsScreen() {
                 ))}
               </View>
 
-              {/* Reading speed (read aloud) */}
               <Text style={styles.sectionTitle}>Reading speed</Text>
               <View style={styles.row}>
                 {SPEED_OPTIONS.map((o) => (

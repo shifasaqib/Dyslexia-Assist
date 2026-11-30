@@ -19,30 +19,27 @@ import { supabase } from '../lib/supabase';
 import { EasyReadText, useReadingSettings } from './reading-settings';
 import { starsFor } from './spelling-check';
 
-// IMAGE PATHS: change this line if you rename or move the image
 const LOGO = require('../../assets/images/logo.png');
 
 const OUTLINE = [[-2, 0], [2, 0], [0, -2], [0, 2], [-2, -2], [2, -2], [-2, 2], [2, 2]];
 const TITLE = 'Fill the Gap';
 const CARD_BORDER = '#FFE08A';
-const WRONG_BG = '#FDE7ED'; // soft pink for a wrong choice (kind, not alarming)
+const WRONG_BG = '#FDE7ED';
 
 const TOO_SHORT = 'This page is too short for questions. Try a longer page.';
 const GAME_TYPE = 'reading_check_fill_blank';
 
-// Kind message for the final result (kindness comes from the words, not the stars)
 const STAR_MESSAGES = [
-  "Good try! Every reader learns step by step. Let's practise again!", // 0 stars
-  "Nice effort! You're getting better!", // 1 star
-  'Great reading! Keep it up!', // 2 stars
-  "Amazing! You're a reading star!", // 3 stars
+  "Good try! Every reader learns step by step. Let's practise again!",
+  "Nice effort! You're getting better!",
+  'Great reading! Keep it up!',
+  "Amazing! You're a reading star!",
 ];
 
 type Phase = 'loading' | 'empty' | 'playing' | 'done';
 
 export default function FillBlanks() {
   const router = useRouter();
-  // The page that was just scanned + the spelling score (sent from the Spelling Check)
   const { text, spellingCorrect, spellingTotal } = useLocalSearchParams<{
     text?: string;
     spellingCorrect?: string;
@@ -50,7 +47,6 @@ export default function FillBlanks() {
   }>();
   const pageText = typeof text === 'string' ? text : '';
   const spelling = { correct: Number(spellingCorrect) || 0, total: Number(spellingTotal) || 0 };
-  // The child's font and spacing, so questions look like their reading pages
   const readingSettings = useReadingSettings();
 
   const [phase, setPhase] = useState<Phase>('loading');
@@ -61,7 +57,6 @@ export default function FillBlanks() {
   const startedAt = useRef(Date.now());
   const lastAnswerAt = useRef(Date.now());
 
-  // Make 5 new random questions from this page
   const startRound = () => {
     const made = makePageQuestions(pageText);
     setQuestions(made);
@@ -80,8 +75,6 @@ export default function FillBlanks() {
   const answered = chosen !== null;
   const gotItRight = answered && chosen === question?.word;
 
-  // Save a wrong answer in difficult_words: error_type = 'fill_blank' + the exact sentence.
-  // A failure here never bothers the child.
   const saveMistake = async (q: Question) => {
     try {
       const childId = await getChosenChild();
@@ -92,11 +85,9 @@ export default function FillBlanks() {
         p_sentence: q.sentence,
       });
     } catch {
-      // not saved this time
     }
   };
 
-  // The child taps an option (only the first tap counts)
   const choose = (option: string) => {
     if (answered) return;
     lastAnswerAt.current = Date.now();
@@ -105,7 +96,6 @@ export default function FillBlanks() {
     if (question && option !== question.word) saveMistake(question);
   };
 
-  // Save the Fill the Gap score in game_results. A failure never bothers the child.
   const saveScore = async (correct: number, total: number) => {
     try {
       const childId = await getChosenChild();
@@ -119,7 +109,6 @@ export default function FillBlanks() {
         score_percent: Math.round((correct / total) * 100),
       });
     } catch {
-      // not saved this time
     }
   };
 
@@ -134,14 +123,12 @@ export default function FillBlanks() {
     setChosen(null);
   };
 
-  // Final result: Spelling + Fill the Gap (a page too short for Fill the Gap shows only Spelling)
   const fill = phase === 'done' ? scoreAnswers(questions, answers) : { correct: 0, total: 0 };
   const allCorrect = spelling.correct + fill.correct;
   const allTotal = spelling.total + fill.total;
   const stars = starsFor(allTotal > 0 ? Math.round((allCorrect / allTotal) * 100) : 0);
   const showResult = phase === 'done' || (phase === 'empty' && spelling.total > 0);
 
-  // DONE: clear the reading screens from history and go Home
   const goHome = () => {
     if (router.canDismiss()) router.dismissAll();
     router.replace('/parent-home');
@@ -205,7 +192,6 @@ export default function FillBlanks() {
                 Question {current + 1} of {questions.length}
               </Text>
 
-              {/* The exact sentence from the child's page, with the word as a blank */}
               <View style={styles.card}>
                 <EasyReadText text={questionText(question)} settings={readingSettings} />
               </View>
@@ -266,7 +252,6 @@ export default function FillBlanks() {
 
           {showResult && (
             <>
-              {/* Final result: both parts + stars for the total */}
               <View style={styles.card}>
                 <View style={styles.stars}>
                   {[1, 2, 3].map((n) => (

@@ -1,11 +1,3 @@
-// Supabase Edge Function: tts
-// Read aloud (Feature 4): gets the voice AND the time of every word from Azure Speech.
-// - Only logged-in users can use it (protects our free Azure limit).
-// - Each result is saved in the PRIVATE "tts-audio" folder, so reading the same text
-//   again uses the saved copy and costs no Azure characters.
-// - The app gets the audio through a link that expires after 1 hour.
-// The Azure key comes from Supabase Secrets. It is never inside the app.
-
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 declare const Deno: {
@@ -15,19 +7,16 @@ declare const Deno: {
   serve: (handler: (req: Request) => Response | Promise<Response>) => void;
 };
 
-// Child voice first (nice for kids); a common adult voice as backup
 const VOICES = ['en-US-AnaNeural', 'en-US-JennyNeural'];
 const OUTPUT_FORMAT = 'audio-24khz-48kbitrate-mono-mp3';
 const BUCKET = 'tts-audio';
-const MAX_TEXT_LENGTH = 6000; // about 2-3 pages (same as simplify)
-const LINK_SECONDS = 3600; // audio link works for 1 hour
+const MAX_TEXT_LENGTH = 6000;
+const LINK_SECONDS = 3600;
 const TIMEOUT_MS = 60000;
-// Reading speed (Feature 5): 0 = Slow, 1 = Normal, 2 = Fast.
-// rate is how Azure changes the speed; name is the folder for the saved copies.
 const SPEEDS = [
-  { name: 'slow', rate: '-50%' }, // 0.5x (Azure's slowest)
-  { name: 'normal', rate: '-25%' }, // 0.75x
-  { name: 'fast', rate: '0%' }, // 1x
+  { name: 'slow', rate: '-50%' },
+  { name: 'normal', rate: '-25%' },
+  { name: 'fast', rate: '0%' },
 ];
 type Speed = (typeof SPEEDS)[number];
 
@@ -41,10 +30,8 @@ const reply = (body: Record<string, unknown>, status = 200) =>
     headers: { 'Content-Type': 'application/json' },
   });
 
-// 32 letters/numbers, no dashes (Azure's id format)
 const newId = () => crypto.randomUUID().replaceAll('-', '');
 
-// Make the text safe to put inside SSML (XML)
 const escapeXml = (text: string) =>
   text
     .replace(/&/g, '&amp;')
@@ -53,14 +40,12 @@ const escapeXml = (text: string) =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&apos;');
 
-// Code name for a saved file: nobody can tell the page text from it
 async function codeName(text: string, speed: Speed) {
   const bytes = new TextEncoder().encode(`${VOICES.join(',')}|${speed.rate}|${text}`);
   const hash = await crypto.subtle.digest('SHA-256', bytes);
   return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-// Read one header (like "Path") from Azure's message header text
 const headerValue = (head: string, name: string) => {
   for (const line of head.split('\r\n')) {
     const colon = line.indexOf(':');
@@ -82,7 +67,6 @@ const joinBytes = (parts: Uint8Array[]) => {
   return all;
 };
 
-// Swap the secret key for a short-lived Azure token (10 minutes)
 async function getToken(region: string, key: string) {
   const res = await fetch(`https://${region}.api.cognitive.microsoft.com/sts/v1.0/issueToken`, {
     method: 'POST',
@@ -94,7 +78,6 @@ async function getToken(region: string, key: string) {
   return res.text();
 }
 
-// Open Azure's live connection, send the text, collect the audio + word times
 function synthesize(region: string, token: string, text: string, voice: string, speed: Speed) {
   return new Promise<{ audio: Uint8Array; words: Word[] }>((resolve, reject) => {
     const requestId = newId();
@@ -116,7 +99,6 @@ function synthesize(region: string, token: string, text: string, voice: string, 
       try {
         ws.close();
       } catch {
-        // already closed
       }
       action();
     };
@@ -160,7 +142,7 @@ function synthesize(region: string, token: string, text: string, voice: string, 
                 bookmarkEnabled: false,
                 punctuationBoundaryEnabled: false,
                 sentenceBoundaryEnabled: false,
-                wordBoundaryEnabled: true, // ask Azure for the time of every word
+                wordBoundaryEnabled: true,
               },
               outputFormat: OUTPUT_FORMAT,
             },
@@ -176,7 +158,6 @@ function synthesize(region: string, token: string, text: string, voice: string, 
     };
 
     ws.onmessage = (event: MessageEvent) => {
-      // Text message: word times ("audio.metadata") or the end ("turn.end")
       if (typeof event.data === 'string') {
         const split = event.data.indexOf('\r\n\r\n');
         const head = split >= 0 ? event.data.slice(0, split) : event.data;
@@ -188,7 +169,6 @@ function synthesize(region: string, token: string, text: string, voice: string, 
             const meta = JSON.parse(body);
             for (const item of meta.Metadata ?? []) {
               if (item.Type === 'WordBoundary') {
-                // Azure times are in 100-nanosecond steps: divide by 10,000 for milliseconds
                 words.push({
                   word: item.Data?.text?.Text ?? '',
                   startMs: Math.round((item.Data?.Offset ?? 0) / 10000),
@@ -197,7 +177,6 @@ function synthesize(region: string, token: string, text: string, voice: string, 
               }
             }
           } catch {
-            // ignore a message we cannot read
           }
         } else if (path === 'turn.end') {
           finish(() => resolve({ audio: joinBytes(audioParts), words }));
@@ -205,7 +184,6 @@ function synthesize(region: string, token: string, text: string, voice: string, 
         return;
       }
 
-      // Binary message: [2 bytes header length][header text][audio bytes]
       const data = new Uint8Array(event.data as ArrayBuffer);
       if (data.length < 2) return;
       const headLength = (data[0] << 8) | data[1];
@@ -235,17 +213,14 @@ Deno.serve(async (req) => {
     return reply({ error: 'Read aloud is not set up on the server.' }, 500);
   }
 
-  // Server-only client (can use the private folder). Never sent to the app.
   const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
 
-  // 1. Only logged-in users
   const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
   const { data: userData, error: userError } = await admin.auth.getUser(token);
   if (userError || !userData?.user) {
     return reply({ error: 'Please log in first.' }, 401);
   }
 
-  // 2. Check the text and the speed (0 = Slow, 1 = Normal, 2 = Fast; anything else = Normal)
   let text = '';
   let speed: Speed = SPEEDS[1];
   try {
@@ -253,7 +228,6 @@ Deno.serve(async (req) => {
     text = typeof body?.text === 'string' ? body.text.trim() : '';
     if (body?.speed === 0 || body?.speed === 1 || body?.speed === 2) speed = SPEEDS[body.speed];
   } catch {
-    // handled below
   }
   if (text === '') {
     return reply({ error: 'No text was sent.' }, 400);
@@ -265,7 +239,6 @@ Deno.serve(async (req) => {
   const folder = admin.storage.from(BUCKET);
   const base = `${speed.name}/${await codeName(text, speed)}`;
 
-  // 3. Already saved? Use the saved copy (free)
   try {
     const saved = await folder.download(`${base}.json`);
     if (saved.data) {
@@ -276,10 +249,8 @@ Deno.serve(async (req) => {
       }
     }
   } catch {
-    // not saved yet (or unreadable): make it again below
   }
 
-  // 4. Not saved: ask Azure
   let azureToken: string;
   try {
     azureToken = await getToken(region, azureKey);
@@ -297,7 +268,6 @@ Deno.serve(async (req) => {
         continue;
       }
 
-      // 5. Save the audio and word times, then send a 1-hour link
       const audioSave = await folder.upload(`${base}.mp3`, audio, {
         contentType: 'audio/mpeg',
         upsert: true,

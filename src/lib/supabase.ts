@@ -3,8 +3,6 @@ import * as SecureStore from 'expo-secure-store';
 import { AppState } from 'react-native';
 import 'react-native-url-polyfill/auto';
 
-// Public values only. They come from the .env file (EXPO_PUBLIC_ prefix).
-// Never put a secret / service_role key here.
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
 const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
 
@@ -14,8 +12,6 @@ if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
   );
 }
 
-// SecureStore can only hold small values (about 2 KB each), but a login
-// session is bigger. So we save it in small pieces ("chunks").
 const CHUNK_SIZE = 1800;
 
 async function removeChunks(key: string) {
@@ -64,7 +60,6 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   },
 });
 
-// Keep the login fresh only while the app is open on the screen.
 if (AppState.currentState === 'active') {
   supabase.auth.startAutoRefresh();
 }
@@ -76,7 +71,6 @@ AppState.addEventListener('change', (state) => {
   }
 });
 
-// Small helpers so every screen can show the same kind messages.
 export function isTooManyRequests(error: AuthError) {
   return (
     error.status === 429 ||

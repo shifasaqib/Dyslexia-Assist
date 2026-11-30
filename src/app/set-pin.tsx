@@ -17,7 +17,6 @@ import { colors, fonts } from '../constants/theme';
 import { getParentRoute, logOut } from '../lib/auth';
 import { supabase } from '../lib/supabase';
 
-// IMAGE PATHS: change this line if you rename or move the image
 const LOGO = require('../../assets/images/logo.png');
 
 const OUTLINE = [[-2, 0], [2, 0], [0, -2], [0, 2], [-2, -2], [2, -2], [-2, 2], [2, 2]];
@@ -27,7 +26,6 @@ const EMPTY_DOT = '#C9D3DB';
 const DELETE_BG = '#FDECEF';
 const CHECK_BG = '#E3F7EC';
 
-// Colorful number keys (only used on the PIN and age screens)
 const KEY_COLORS = [
   { bg: '#F45B7A', text: '#FFFFFF' },
   { bg: '#FFB020', text: '#5C2E00' },
@@ -57,8 +55,6 @@ export default function SetPin() {
   const subtitle =
     step === 'create' ? 'This keeps Parent Zone just for you.' : 'Type the same PIN again.';
 
-  // Back: from "Confirm" go back to "Create". From "Create" offer to log out,
-  // because the screens before this one (sign up / login) are finished.
   const handleBack = () => {
     if (saving) return;
     if (step === 'confirm') {
@@ -81,7 +77,6 @@ export default function SetPin() {
     ]);
   };
 
-  // Android back button does the same as our back arrow
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       handleBack();
@@ -126,7 +121,6 @@ export default function SetPin() {
 
     setSaving(true);
     try {
-      // The PIN is hashed inside the database. The app never saves it.
       const { error } = await supabase.rpc('set_parent_pin', { pin });
       if (error && !error.message.includes('already set')) {
         setMessage('We could not save your PIN. Please check your internet and try again.');

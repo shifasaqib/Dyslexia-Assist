@@ -5,32 +5,34 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, fonts } from '../constants/theme';
-import { getHomeRoute, type HomeRoute } from '../lib/auth';
+import { clearResetPending, getHomeRoute, type HomeRoute, isResetPending } from '../lib/auth';
 import { supabase } from '../lib/supabase';
 
-// IMAGE PATHS: change these lines if you rename or move the images
 const LOGO = require('../../assets/images/logo.png');
 const MONKEY = require('../../assets/images/monkey.png');
 
 const ASSIST_BLUE = '#1E88D9';
 const WORD_ONE = 'Dyslexia';
 const FULL_TEXT = 'Dyslexia Assist';
-const START_DELAY = 500; // wait before typing starts
-const LETTER_DELAY = 140; // time between each letter
-const WORD_PAUSE = 350; // small pause between the two words
+const START_DELAY = 500;
+const LETTER_DELAY = 140;
+const WORD_PAUSE = 350;
 
 const OUTLINE = [[-2, 0], [2, 0], [0, -2], [0, 2], [-2, -2], [2, -2], [-2, 2], [2, 2]];
 
-// Is someone already logged in on this phone? If yes, which home screen?
-// Returns null when there is no (working) saved login.
 async function findSavedHome(): Promise<HomeRoute | null> {
   try {
     const { data } = await supabase.auth.getSession();
     if (!data.session) return null;
 
+    if (await isResetPending()) {
+      await supabase.auth.signOut({ scope: 'local' });
+      await clearResetPending();
+      return null;
+    }
+
     const route = await getHomeRoute(data.session.user.id);
     if (!route) {
-      // Old or broken login: clear it from this phone only.
       await supabase.auth.signOut({ scope: 'local' });
     }
     return route;
@@ -45,7 +47,6 @@ export default function Splash() {
   const [ready, setReady] = useState(false);
   const [leaving, setLeaving] = useState(false);
 
-  // Start the saved-login check quietly while the animation plays.
   const savedHome = useRef<Promise<HomeRoute | null> | null>(null);
   useEffect(() => {
     savedHome.current = findSavedHome();
@@ -54,7 +55,6 @@ export default function Splash() {
   const handleContinue = async () => {
     if (leaving) return;
     setLeaving(true);
-    // Waits for the check if it is still running, so a fast tap is never wrong.
     const route = await (savedHome.current ?? findSavedHome());
     router.replace(route ?? '/onboarding1');
   };
@@ -63,7 +63,6 @@ export default function Splash() {
   const restAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    // Typewriter: show one more letter each time
     if (typed < FULL_TEXT.length) {
       let delay = LETTER_DELAY;
       if (typed === 0) delay = START_DELAY;
@@ -73,14 +72,12 @@ export default function Splash() {
       return () => clearTimeout(timer);
     }
 
-    // Typing done: logo comes up, then the rest fades in
     Animated.sequence([
       Animated.timing(logoAnim, { toValue: 1, duration: 700, useNativeDriver: true }),
       Animated.timing(restAnim, { toValue: 1, duration: 500, useNativeDriver: true }),
     ]).start(() => setReady(true));
   }, [typed]);
 
-  // Hidden letters stay in place (transparent) so the text never jumps around
   const renderLetters = (outline: boolean) =>
     FULL_TEXT.split('').map((ch, i) => {
       const shown = i < typed;

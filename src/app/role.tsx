@@ -5,7 +5,6 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, fonts } from '../constants/theme';
 
-// IMAGE PATHS: change these lines if you rename or move the images
 const LOGO = require('../../assets/images/logo.png');
 const SMILEY = require('../../assets/images/smiley.png');
 const FIRSTAID = require('../../assets/images/firstaid.png');

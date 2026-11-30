@@ -5,7 +5,6 @@ import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors, fonts } from "../constants/theme";
 
-// IMAGE PATHS: change these two lines if you rename or move the images
 const LOGO = require("../../assets/images/logo.png");
 const MONKEY = require("../../assets/images/monkey.png");
 
@@ -34,9 +33,7 @@ export default function Welcome() {
           <Image source={LOGO} style={styles.logo} resizeMode="contain" />
           <Pressable
             style={styles.bulb}
-            onPress={() => {
-              // About page will be connected later
-            }}
+            onPress={() => router.push("/about")}
           >
             <Ionicons name="bulb" size={26} color={colors.brown} />
           </Pressable>
@@ -54,7 +51,6 @@ export default function Welcome() {
             <Image source={MONKEY} style={styles.monkey} resizeMode="contain" />
           </View>
 
-          {/* <Text style={styles.title}>Welcome Friend!</Text> */}
           <View style={styles.titleWrap}>
             {OUTLINE.map(([x, y], i) => (
               <Text

@@ -7,7 +7,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, fonts } from '../constants/theme';
 import { MAX_AGE, MIN_AGE } from '../lib/child';
 
-// IMAGE PATHS: change these lines if you rename or move the images
 const LOGO = require('../../assets/images/logo.png');
 const MONKEY = require('../../assets/images/monkey.png');
 
@@ -19,7 +18,6 @@ const ERROR = '#D93025';
 const DELETE_BG = '#FDECEF';
 const CHECK_BG = '#E3F7EC';
 
-// Colorful number keys (only used on the PIN and age screens)
 const KEY_COLORS = [
   { bg: '#F45B7A', text: '#FFFFFF' },
   { bg: '#FFB020', text: '#5C2E00' },

@@ -18,7 +18,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, fonts } from '../constants/theme';
 import { isNoInternet, isServerError, isTooManyRequests, supabase } from '../lib/supabase';
 
-// IMAGE PATHS: change this line if you rename or move the image
 const LOGO = require('../../assets/images/logo.png');
 
 const OUTLINE = [[-2, 0], [2, 0], [0, -2], [0, 2], [-2, -2], [2, -2], [-2, 2], [2, 2]];
@@ -29,8 +28,6 @@ const ERROR = '#D93025';
 const CARD_BORDER = '#FFE08A';
 const LINK_BLUE = '#1E6FB8';
 
-// Names: English letters and spaces, plus . ' - (for "Dr. Ali", "O'Neil").
-// Must start with a letter.
 const NAME_RULE = /^[A-Za-z][A-Za-z .'-]*$/;
 const cleanName = (text: string) => text.trim().replace(/\s+/g, ' ');
 
@@ -62,8 +59,6 @@ export default function DoctorSignUp() {
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
       e.email = 'Please enter a valid email address.';
     }
-    // Same rule as Supabase: 8+ characters with a small letter,
-    // a capital letter, a number and a symbol.
     if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/.test(password)) {
       e.password = 'Use 8 or more characters with a small letter, a capital letter, a number and a symbol.';
     }
@@ -110,8 +105,6 @@ export default function DoctorSignUp() {
       return;
     }
 
-    // Supabase gives no error for an email that is already confirmed.
-    // Instead, the user comes back with an empty "identities" list.
     if (data.user?.identities?.length === 0) {
       Alert.alert('Account found', 'This email already has an account. Please log in.');
       return;

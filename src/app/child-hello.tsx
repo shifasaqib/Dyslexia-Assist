@@ -7,7 +7,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, fonts } from '../constants/theme';
 import { avatarFor } from '../lib/child';
 
-// IMAGE PATHS: change this line if you rename or move the image
 const LOGO = require('../../assets/images/logo.png');
 
 const OUTLINE = [[-2, 0], [2, 0], [0, -2], [0, 2], [-2, -2], [2, -2], [-2, 2], [2, 2]];
@@ -22,13 +21,11 @@ export default function ChildHello() {
   const buddy = avatarFor(avatar);
   const title = `Great to meet you, ${name}!`;
 
-  // Setup is finished: block the Android back button here
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
     return () => sub.remove();
   }, []);
 
-  // Clear the setup screens from history, then open Home
   const handleStart = () => {
     if (router.canDismiss()) router.dismissAll();
     router.replace('/parent-home');

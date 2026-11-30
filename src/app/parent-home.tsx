@@ -10,7 +10,6 @@ import { avatarFor, clearChosenChild, getChosenChild } from '../lib/child';
 import { supabase } from '../lib/supabase';
 import { loadReadingSettings } from './reading-settings';
 
-// IMAGE PATHS: change this line if you rename or move the image
 const LOGO = require('../../assets/images/logo.png');
 
 const OUTLINE = [[-2, 0], [2, 0], [0, -2], [0, 2], [-2, -2], [2, -2], [-2, 2], [2, 2]];
@@ -21,8 +20,6 @@ export default function ParentHome() {
   const [avatar, setAvatar] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
 
-  // Read the chosen child's name and buddy from the children table.
-  // If no child is chosen (or it was removed), open Who's Reading?.
   useEffect(() => {
     (async () => {
       const { data: auth } = await supabase.auth.getSession();
@@ -48,9 +45,7 @@ export default function ParentHome() {
       if (data) {
         setName(data.name);
         setAvatar(data.avatar);
-        // Load this child's reading settings once, for all reading screens
         loadReadingSettings(childId).catch(() => {
-          // reading screens will use the defaults
         });
       }
     })();

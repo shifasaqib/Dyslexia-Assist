@@ -8,7 +8,6 @@ import { colors, fonts } from '../constants/theme';
 import { getHomeRoute } from '../lib/auth';
 import { supabase } from '../lib/supabase';
 
-// IMAGE PATHS: change these lines if you rename or move the images
 const LOGO = require('../../assets/images/logo.png');
 const PENGUIN = require('../../assets/images/penguin.png');
 
@@ -27,7 +26,6 @@ export default function Verified() {
     setBusy(true);
 
     try {
-      // After the code is verified, the user is already logged in.
       const { data } = await supabase.auth.getSession();
       if (!data.session) {
         Alert.alert('Please log in', 'Please log in to continue.', [
@@ -36,7 +34,6 @@ export default function Verified() {
         return;
       }
 
-      // Role check: doctor or parent? (comes from the database)
       let route;
       try {
         route = await getHomeRoute(data.session.user.id);
@@ -51,7 +48,6 @@ export default function Verified() {
         return;
       }
 
-      // replace: Back will not return to the OTP screens
       router.replace(route);
     } finally {
       setBusy(false);
@@ -70,9 +66,7 @@ export default function Verified() {
             <Image source={LOGO} style={styles.logo} resizeMode="contain" />
             <Pressable
               style={({ pressed }) => [styles.bulb, pressed && styles.pressed]}
-              onPress={() => {
-                // About page will be connected later
-              }}
+              onPress={() => router.push('/about')}
             >
               <Ionicons name="bulb" size={26} color={colors.brown} />
             </Pressable>

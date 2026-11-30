@@ -7,7 +7,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, fonts } from '../constants/theme';
 import { isNoInternet, isServerError, isTooManyRequests, supabase } from '../lib/supabase';
 
-// IMAGE PATHS: change these lines if you rename or move the images
 const LOGO = require('../../assets/images/logo.png');
 const PENGUIN = require('../../assets/images/penguin.png');
 
@@ -43,7 +42,6 @@ export default function VerifyFailed() {
     Alert.alert('New code sent!', 'Please check your email.', [
       {
         text: 'OK',
-        // Go back to the OTP screen and restart its 60 second timer.
         onPress: () =>
           router.dismissTo({ pathname: '/otp', params: { email, sent: String(Date.now()) } }),
       },
@@ -72,9 +70,7 @@ export default function VerifyFailed() {
             <Image source={LOGO} style={styles.logo} resizeMode="contain" />
             <Pressable
               style={({ pressed }) => [styles.bulb, pressed && styles.pressed]}
-              onPress={() => {
-                // About page will be connected later
-              }}
+              onPress={() => router.push('/about')}
             >
               <Ionicons name="bulb" size={26} color={colors.brown} />
             </Pressable>

@@ -32,7 +32,6 @@ import {
   useReadingSettings,
 } from './reading-settings';
 
-// IMAGE PATHS: change this line if you rename or move the image
 const LOGO = require('../../assets/images/logo.png');
 
 const OUTLINE = [[-2, 0], [2, 0], [0, -2], [0, 2], [-2, -2], [2, -2], [-2, 2], [2, 2]];
@@ -45,12 +44,8 @@ const NO_TEXT = 'No text yet. Scan a page first.';
 const VOICE_NOT_READY =
   "Your phone's reading voice isn't ready. Please check your phone's text-to-speech settings.";
 
-// A line that ends like this finishes a sentence (or a heading like "Ans:" or "[6]")
 const SENTENCE_END = /[.!?:;\])"”]$/;
 
-// OCR copies the line breaks of the printed page, so sentences get cut in the middle.
-// This joins those lines back together, keeps real paragraphs (blank lines),
-// and fixes words split with a dash at the end of a line ("commer-" + "cial").
 const tidyText = (raw: string) =>
   raw
     .replace(/\r\n?/g, '\n')
@@ -65,11 +60,11 @@ const tidyText = (raw: string) =>
         if (joined === '') {
           joined = line;
         } else if (/[a-z]-$/.test(joined) && /^[a-z]/.test(line)) {
-          joined = joined.slice(0, -1) + line; // word split with a dash
+          joined = joined.slice(0, -1) + line;
         } else if (SENTENCE_END.test(joined)) {
-          joined += '\n' + line; // sentence finished, start a new line
+          joined += '\n' + line;
         } else {
-          joined += ' ' + line; // sentence continues, join with a space
+          joined += ' ' + line;
         }
       }
       return joined;
@@ -77,7 +72,6 @@ const tidyText = (raw: string) =>
     .filter((paragraph) => paragraph !== '')
     .join('\n\n');
 
-// Remove formatting symbols the AI sometimes adds (bold, headings, bullets)
 const cleanAiText = (raw: string) =>
   raw
     .replace(/\*\*|__/g, '')
@@ -88,8 +82,6 @@ const cleanAiText = (raw: string) =>
 
 type Mode = 'original' | 'simple';
 
-// Which word (0 = first word) is at this position in the text.
-// Words are counted the same way the reading card shows them (split by spaces).
 const wordNumberAt = (text: string, charIndex: number) => {
   let number = -1;
   for (const match of text.matchAll(/\S+/g)) {
@@ -101,7 +93,6 @@ const wordNumberAt = (text: string, charIndex: number) => {
 
 export default function Result() {
   const router = useRouter();
-  // Real text sent from the Scan screen (after OCR)
   const { text } = useLocalSearchParams<{ text?: string }>();
   const originalText = typeof text === 'string' ? tidyText(text) : '';
   const hasText = originalText !== '';
@@ -113,31 +104,24 @@ export default function Result() {
 
   const showingSimple = mode === 'simple' && simpleText !== '';
   const shownText = showingSimple ? simpleText : originalText;
-  // The chosen child's font and spacing (display only)
   const readingSettings = useReadingSettings();
-  // Tap a word: syllable popup + save to difficult_words
-  // Tap a word: popup + save it (and its exact sentence) as a difficult word
   const words = useWordBreakdown(readingSettings, shownText);
 
-  // Read aloud: idle / playing / paused
   const [readStatus, setReadStatus] = useState<SpeechStatus>('idle');
-  // Position of the word being spoken (null = nothing highlighted)
   const [spokenChar, setSpokenChar] = useState<number | null>(null);
   const highlightWord = useMemo(
     () => (spokenChar === null ? null : wordNumberAt(shownText, spokenChar)),
     [spokenChar, shownText]
   );
 
-  // Read-aloud speed: the child's saved speed, until they tap another one here
   const [pickedSpeed, setPickedSpeed] = useState<SpeechSpeed | null>(null);
   const speechSpeed = pickedSpeed ?? readingSettings.speechSpeed;
 
   const changeSpeed = async (next: SpeechSpeed) => {
-    stopReading(); // the next READ TO ME uses the new speed
+    stopReading();
     setPickedSpeed(next);
     setMessage('');
 
-    // Remember this speed for the chosen child (next time reading starts at this speed)
     try {
       const childId = await getChosenChild();
       if (childId) await saveSpeechSpeed(childId, next);
@@ -146,12 +130,10 @@ export default function Result() {
     }
   };
 
-  // Stop reading when the child leaves this screen
   useEffect(() => () => stopReading(), []);
 
   const handleReadAloud = () => {
     setMessage('');
-    // How fast to read: Slow 0.25 / Normal 0.5 / Fast 0.75
     const option = SPEED_OPTIONS.find((o) => o.value === speechSpeed) ?? SPEED_OPTIONS[1];
     startReading(
       shownText,
@@ -159,9 +141,8 @@ export default function Result() {
         onStatus: setReadStatus,
         onWord: setSpokenChar,
         onError: (errorMessage) => setMessage(errorMessage ?? VOICE_NOT_READY),
-        onNotice: setMessage, // e.g. "Using phone voice." when Azure is not available
+        onNotice: setMessage,
       },
-      // rate for the phone voice; Azure speed + playback speed for Azure
       { rate: option.rate, speed: option.azureSpeed, playbackRate: option.playback }
     );
   };
@@ -171,7 +152,6 @@ export default function Result() {
     setMode(next);
   };
 
-  // Send the text to our "simplify" server function and keep the simple version
   const handleSimplify = async () => {
     stopReading();
     setMessage('');
@@ -183,13 +163,11 @@ export default function Result() {
 
       if (error) {
         let errorMessage = NOT_ANSWERING;
-        // The server sends its own kind message (e.g. "too long"), show that one
         if (error instanceof FunctionsHttpError) {
           try {
             const details = await error.context.json();
             if (typeof details?.error === 'string') errorMessage = details.error;
           } catch {
-            // keep the default message
           }
         }
         setMessage(errorMessage);
@@ -379,7 +357,6 @@ export default function Result() {
             <Pressable
               style={({ pressed }) => [styles.button, pressed && styles.pressed]}
               onPress={() => {
-                // Stop the page voice, then open the spelling check with the tapped words
                 stopReading();
                 router.push({
                   pathname: '/spelling-check',

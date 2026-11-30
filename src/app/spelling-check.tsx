@@ -19,17 +19,12 @@ import { supabase } from '../lib/supabase';
 import { cleanWord } from '../lib/syllables';
 import { readingFontFamily, SLOW_SPEED, useReadingSettings } from './reading-settings';
 
-/* =====================================================================
-   1. SMALL LOGIC FUNCTIONS (our own rules, no outside services)
-   ===================================================================== */
-
-const MIN_LETTERS = 4; // "frog" is allowed, "cat" is skipped
-const MAX_PRACTICE = 10; // words added to practice: all of them are tested (up to 10)
-const MAX_QUESTIONS = 5; // otherwise ask 5 words
-const PAGE_MIN_LETTERS = 5; // page words used to fill up must have 5+ letters
+const MIN_LETTERS = 4;
+const MAX_PRACTICE = 10;
+const MAX_QUESTIONS = 5;
+const PAGE_MIN_LETTERS = 5;
 const ONLY_LETTERS = /^[a-z]+$/;
 
-// Clean words that are good for a spelling question
 const goodWords = (list: string[]) => {
   const result: string[] = [];
   for (const raw of list) {
@@ -41,11 +36,6 @@ const goodWords = (list: string[]) => {
   return result;
 };
 
-// Which words to ask (only words from THIS page):
-//  a) words added to practice -> all of them (up to 10)
-//  b) otherwise the tapped words (up to 5), filled up to 5 with the
-//     longest page words (5+ letters, no duplicates)
-//  c) nothing tapped -> the 5 longest page words (5+ letters)
 export function pickWords(practice: string[], tapped: string[], text: string): string[] {
   const added = goodWords(practice).slice(0, MAX_PRACTICE);
   if (added.length > 0) return added;
@@ -61,7 +51,6 @@ export function pickWords(practice: string[], tapped: string[], text: string): s
   return chosen;
 }
 
-// Mix a list in a random order (Fisher-Yates shuffle)
 export function shuffle<T>(list: T[]): T[] {
   const copy = [...list];
   for (let i = copy.length - 1; i > 0; i--) {
@@ -71,15 +60,13 @@ export function shuffle<T>(list: T[]): T[] {
   return copy;
 }
 
-// Letters that dyslexic children often mirror
 const MIRROR: Record<string, string> = { b: 'd', d: 'b', p: 'q', q: 'p' };
 
-// 3 different wrong spellings, made with mistakes dyslexic children often make
 export function makeWrongSpellings(word: string): string[] {
-  const swaps: string[] = []; // swap two neighbouring letters: because -> becuase
-  const mirrors: string[] = []; // mirror b/d and p/q: bed -> ded
-  const drops: string[] = []; // drop one letter: because -> becase
-  const doubles: string[] = []; // double a letter, or single a double: animal -> anniimal, butter -> buter
+  const swaps: string[] = [];
+  const mirrors: string[] = [];
+  const drops: string[] = [];
+  const doubles: string[] = [];
 
   for (let i = 0; i < word.length; i++) {
     const letter = word[i];
@@ -88,9 +75,9 @@ export function makeWrongSpellings(word: string): string[] {
     if (MIRROR[letter]) mirrors.push(word.slice(0, i) + MIRROR[letter] + word.slice(i + 1));
     drops.push(word.slice(0, i) + word.slice(i + 1));
     if (next === letter) {
-      doubles.push(word.slice(0, i) + word.slice(i + 1)); // "tt" -> "t"
+      doubles.push(word.slice(0, i) + word.slice(i + 1));
     } else {
-      doubles.push(word.slice(0, i + 1) + letter + word.slice(i + 1)); // "n" -> "nn"
+      doubles.push(word.slice(0, i + 1) + letter + word.slice(i + 1));
     }
   }
 
@@ -99,24 +86,17 @@ export function makeWrongSpellings(word: string): string[] {
   const add = (wrong?: string) => {
     if (wrong && wrong !== word && !result.includes(wrong) && result.length < 3) result.push(wrong);
   };
-  groups.forEach((group) => add(group[0])); // first try one mistake of each type
-  groups.forEach((group) => group.forEach(add)); // then fill up to 3
+  groups.forEach((group) => add(group[0]));
+  groups.forEach((group) => group.forEach(add));
   return result;
 }
 
-// Stars for the result: 0 correct = 0 stars, under 50% = 1, 50%+ = 2, 80%+ = 3
 export const starsFor = (percent: number) =>
   percent >= 80 ? 3 : percent >= 50 ? 2 : percent > 0 ? 1 : 0;
 
-/* =====================================================================
-   2. SPELLING CHECK SCREEN
-   ===================================================================== */
-
-// After the spelling check comes Fill the Gap (it shows the final result for both)
 const NEXT_SCREEN = '/fill-blanks';
 const GAME_TYPE = 'reading_check_spelling';
 
-// IMAGE PATHS: change this line if you rename or move the image
 const LOGO = require('../../assets/images/logo.png');
 
 const OUTLINE = [[-2, 0], [2, 0], [0, -2], [0, 2], [-2, -2], [2, -2], [-2, 2], [2, 2]];
@@ -140,7 +120,6 @@ export default function SpellingCheck() {
   const params = useLocalSearchParams<{ practice?: string; words?: string; text?: string }>();
   const settings = useReadingSettings();
 
-  // Make the questions once when the screen opens
   const questions = useMemo<Question[]>(
     () =>
       pickWords(readList(params.practice), readList(params.words), params.text ?? '').map((word) => ({
@@ -161,7 +140,6 @@ export default function SpellingCheck() {
   const question = questions[index];
   const isRight = picked !== null && picked === question?.word;
 
-  // 🔊 say the word slowly (Azure first, phone voice as backup)
   const [voiceLoading, setVoiceLoading] = useState(false);
   const stopVoiceRef = useRef<(() => void) | null>(null);
   const stopVoice = () => {
@@ -172,7 +150,6 @@ export default function SpellingCheck() {
   const handleSpeak = () => {
     if (!question) return;
     stopVoice();
-    // Slow speed: phone voice 0.25, Azure 0.5x played at half speed (pitch corrected)
     stopVoiceRef.current = speakWord(question.word, {
       rate: SLOW_SPEED.rate,
       azureSpeed: SLOW_SPEED.azureSpeed,
@@ -180,7 +157,6 @@ export default function SpellingCheck() {
       onLoading: setVoiceLoading,
     });
   };
-  // Stop the voice when the question changes or the screen closes
   useEffect(() => () => stopVoice(), [index]);
 
   const handlePick = (option: string) => {
@@ -194,7 +170,6 @@ export default function SpellingCheck() {
     }
   };
 
-  // Save the result. If saving fails, the child still sees the result.
   const saveResults = async (correct: number) => {
     try {
       const childId = await getChosenChild();
@@ -207,7 +182,6 @@ export default function SpellingCheck() {
         time_taken_seconds: Math.round((lastAnswerAt.current - startedAt.current) / 1000),
         score_percent: Math.round((correct / total) * 100),
       });
-      // Each wrong word: +1 in the difficult words list, labelled 'spelling'
       for (const word of wrongWords.current) {
         await supabase.rpc('record_difficult_word', {
           p_child_id: childId,
@@ -220,8 +194,6 @@ export default function SpellingCheck() {
     }
   };
 
-  // Open Fill the Gap with the page text and the spelling score.
-  // replace: Back from Fill the Gap goes to the reading page, not to these questions.
   const goToFillTheGap = (correct: number) => {
     stopVoice();
     router.replace({
@@ -241,12 +213,10 @@ export default function SpellingCheck() {
       setPicked(null);
       return;
     }
-    // Last question: save (never blocks), then go on to Fill the Gap
     saveResults(correctCount);
     goToFillTheGap(correctCount);
   };
 
-  // No usable words for spelling: go straight to Fill the Gap
   useEffect(() => {
     if (total === 0) goToFillTheGap(0);
   }, []);
@@ -292,10 +262,8 @@ export default function SpellingCheck() {
           </View>
 
           {total === 0 ? (
-            /* No usable words: moving on to Fill the Gap */
             <ActivityIndicator size="large" color={colors.orangeDark} style={styles.loader} />
           ) : (
-            /* Question */
             <>
               <Text style={styles.subtitle}>Choose the correct spelling</Text>
               <Text style={styles.counter}>

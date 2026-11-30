@@ -1,10 +1,6 @@
-// Supabase Edge Function: simplify
-// Gets text from the app, asks Groq AI to make it simpler for children with dyslexia,
-// and sends back the simple text. The Groq key comes from Supabase Secrets. It is never inside the app.
-
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
-const MODEL = 'openai/gpt-oss-120b'; // change here if Groq retires this model
-const MAX_TEXT_LENGTH = 6000; // about 2-3 pages
+const MODEL = 'openai/gpt-oss-120b';
+const MAX_TEXT_LENGTH = 6000;
 
 const SYSTEM_PROMPT = `You help children aged 7 to 12 who have dyslexia read more easily.
 Rewrite the text the user gives you so it is easier to read:
@@ -58,7 +54,7 @@ Deno.serve(async (req) => {
         model: MODEL,
         temperature: 0.3,
         max_tokens: 4096,
-        reasoning_effort: 'low', // the model "thinks" a little before answering; low is enough here
+        reasoning_effort: 'low',
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },
           { role: 'user', content: text },

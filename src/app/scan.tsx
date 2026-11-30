@@ -19,36 +19,29 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, fonts } from '../constants/theme';
 import { supabase } from '../lib/supabase';
 
-// IMAGE PATHS: change this line if you rename or move the image
 const LOGO = require('../../assets/images/logo.png');
 
 const OUTLINE = [[-2, 0], [2, 0], [0, -2], [0, 2], [-2, -2], [2, -2], [-2, 2], [2, 2]];
 const TITLE = 'Scan a Page';
 const CARD_BORDER = '#FFE08A';
 
-// Photo is made smaller so it stays under the 1 MB OCR limit.
-// If it is still too big, the next (smaller) try is used.
 const SHRINK_STEPS = [
   { width: 1500, quality: 0.7 },
   { width: 1200, quality: 0.5 },
   { width: 1000, quality: 0.4 },
 ];
-const MAX_BASE64_LENGTH = 1_360_000; // about 1 MB file
+const MAX_BASE64_LENGTH = 1_360_000;
 
 const NOT_ANSWERING = 'The reading service is not answering. Please try again.';
 const NO_WORDS = 'We could not find any words. Try a clearer photo or another file.';
 const CANNOT_OPEN = 'Oops! We could not open that file. Please try again.';
 
-// Biggest PDF allowed (1 MB = OCR.space free limit)
 const MAX_PDF_MB = 1;
 const MAX_PDF_BYTES = MAX_PDF_MB * 1024 * 1024;
 
 type Photo = { uri: string; width: number; height: number; base64: string };
 type Pdf = { uri: string; name: string; size?: number };
 
-// Open a picked file and turn it into base64, using tools built into React Native
-// (fetch + FileReader). Works in Expo Go, where the file system package is blocked
-// from reading the picker's folder.
 const readFileAsBase64 = async (uri: string): Promise<string> => {
   const response = await fetch(uri);
   const blob = await response.blob();
@@ -56,7 +49,6 @@ const readFileAsBase64 = async (uri: string): Promise<string> => {
     const reader = new FileReader();
     reader.onloadend = () => {
       const dataUrl = typeof reader.result === 'string' ? reader.result : '';
-      // dataUrl looks like "data:application/pdf;base64,AAAA..." - keep only the part after the comma
       const base64 = dataUrl.split(',')[1] ?? '';
       if (base64 === '') reject(new Error('File was empty or could not be read.'));
       else resolve(base64);
@@ -66,7 +58,6 @@ const readFileAsBase64 = async (uri: string): Promise<string> => {
   });
 };
 
-// Show file size in simple words, e.g. "850 KB" or "1.2 MB"
 const formatSize = (bytes?: number) => {
   if (bytes === undefined) return 'Size unknown';
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
@@ -115,8 +106,6 @@ export default function Scan() {
     }
   };
 
-  // Make the photo smaller and save as JPEG (also as base64 for the OCR server).
-  // Tries smaller sizes until it is under about 1 MB.
   const shrinkPhoto = async (asset: ImagePicker.ImagePickerAsset): Promise<Photo> => {
     let photoResult: Photo | null = null;
     for (const step of SHRINK_STEPS) {
@@ -138,7 +127,6 @@ export default function Scan() {
       };
       if (photoResult.base64.length <= MAX_BASE64_LENGTH) break;
     }
-    // If still too big after all tries, the server sends a kind "too big" message
     return photoResult as Photo;
   };
 
@@ -177,7 +165,6 @@ export default function Scan() {
     }
   };
 
-  // Send the photo or PDF to our "ocr" server function and show the text it sends back
   const handleReadText = async () => {
     setMessage('');
     if (!photo && !pdf) return;
@@ -188,7 +175,6 @@ export default function Scan() {
       let mimeType = 'image/jpeg';
 
       if (pdf) {
-        // Open the PDF file and turn it into base64 for the server
         try {
           base64 = await readFileAsBase64(pdf.uri);
           mimeType = 'application/pdf';
@@ -207,13 +193,11 @@ export default function Scan() {
 
       if (error) {
         let errorMessage = NOT_ANSWERING;
-        // The server sends its own kind message (e.g. "too big"), show that one
         if (error instanceof FunctionsHttpError) {
           try {
             const details = await error.context.json();
             if (typeof details?.error === 'string') errorMessage = details.error;
           } catch {
-            // keep the default message
           }
         }
         setMessage(errorMessage);

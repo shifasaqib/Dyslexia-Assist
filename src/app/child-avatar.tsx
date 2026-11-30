@@ -8,7 +8,6 @@ import { colors, fonts } from '../constants/theme';
 import { AVATARS, type AvatarKey, saveChosenChild } from '../lib/child';
 import { supabase } from '../lib/supabase';
 
-// IMAGE PATHS: change this line if you rename or move the image
 const LOGO = require('../../assets/images/logo.png');
 
 const OUTLINE = [[-2, 0], [2, 0], [0, -2], [0, 2], [-2, -2], [2, -2], [-2, 2], [2, 2]];
@@ -40,8 +39,6 @@ export default function ChildAvatar() {
         return;
       }
 
-      // Only name, age and avatar are stored (security rule 22).
-      // The database also creates this child's reading settings automatically.
       const { data, error: saveError } = await supabase
         .from('children')
         .insert({ parent_id: parentId, name, age: Number(age), avatar })

@@ -5,13 +5,16 @@ import { useEffect, useState } from 'react';
 import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, fonts } from '../constants/theme';
+import { setResetPending } from '../lib/auth';
 import { isNoInternet, isServerError, isTooManyRequests, supabase } from '../lib/supabase';
 
-// IMAGE PATHS: change this line if you rename or move the image
 const LOGO = require('../../assets/images/logo.png');
 
 const OUTLINE = [[-2, 0], [2, 0], [0, -2], [0, 2], [-2, -2], [2, -2], [-2, 2], [2, 2]];
 const TITLE = 'Enter OTP Code';
+const RECOVERY_TITLE = 'Enter Reset Code';
+const NO_CONNECTION = 'Could not connect. Please check your internet and try again.';
+const WRONG_CODE = 'That code is not right. Please try again.';
 const CODE_LENGTH = 6;
 const RESEND_SECONDS = 60;
 const LINK_BLUE = '#1E6FB8';
@@ -24,7 +27,13 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'delete', '0', 'check
 
 export default function Otp() {
   const router = useRouter();
-  const { email, sent } = useLocalSearchParams<{ email: string; sent?: string }>();
+  const { email, sent, mode } = useLocalSearchParams<{
+    email: string;
+    sent?: string;
+    mode?: string;
+  }>();
+  const isRecovery = mode === 'recovery';
+  const title = isRecovery ? RECOVERY_TITLE : TITLE;
 
   const [code, setCode] = useState('');
   const [seconds, setSeconds] = useState(RESEND_SECONDS);
@@ -32,8 +41,6 @@ export default function Otp() {
   const [resending, setResending] = useState(false);
   const [message, setMessage] = useState('');
 
-  // When a new code was sent from the "Verification Failed" screen,
-  // clear the boxes and start the 60 second timer again.
   useEffect(() => {
     if (sent) {
       setCode('');
@@ -41,7 +48,6 @@ export default function Otp() {
     }
   }, [sent]);
 
-  // Count down once per second until 0.
   useEffect(() => {
     if (seconds <= 0) return;
     const timer = setTimeout(() => setSeconds(seconds - 1), 1000);
@@ -67,8 +73,29 @@ export default function Otp() {
     }
 
     setLoading(true);
-    const { error } = await supabase.auth.verifyOtp({ email, token: code, type: 'email' });
+    const { error } = await supabase.auth.verifyOtp({
+      email,
+      token: code,
+      type: isRecovery ? 'recovery' : 'email',
+    });
     setLoading(false);
+
+    if (isRecovery) {
+      if (error) {
+        if (isNoInternet(error)) {
+          setMessage(NO_CONNECTION);
+        } else if (isServerError(error)) {
+          Alert.alert('Please try later', 'We could not check your code right now. Please try again in a few minutes.');
+        } else {
+          setCode('');
+          setMessage(WRONG_CODE);
+        }
+        return;
+      }
+      await setResetPending();
+      router.replace('/reset-password');
+      return;
+    }
 
     if (error) {
       if (isNoInternet(error)) {
@@ -91,11 +118,15 @@ export default function Otp() {
     if (seconds > 0 || resending) return;
 
     setResending(true);
-    const { error } = await supabase.auth.resend({ type: 'signup', email });
+    const { error } = isRecovery
+      ? await supabase.auth.resetPasswordForEmail(email)
+      : await supabase.auth.resend({ type: 'signup', email });
     setResending(false);
 
     if (error) {
-      if (isTooManyRequests(error)) {
+      if (isRecovery && isNoInternet(error)) {
+        setMessage(NO_CONNECTION);
+      } else if (isTooManyRequests(error)) {
         Alert.alert('Please wait', 'Please wait a moment before asking for a new code.');
       } else if (isNoInternet(error)) {
         Alert.alert('No internet', 'Please check your internet connection and try again.');
@@ -136,10 +167,10 @@ export default function Otp() {
                 key={i}
                 style={[styles.title, styles.titleOutline, { left: x, right: -x, top: y }]}
               >
-                {TITLE}
+                {title}
               </Text>
             ))}
-            <Text style={styles.title}>{TITLE}</Text>
+            <Text style={styles.title}>{title}</Text>
           </View>
 
           <Text style={styles.subtitle}>

@@ -20,7 +20,6 @@ import { colors, fonts } from '../constants/theme';
 import { logOut } from '../lib/auth';
 import { cleanName, NAME_RULE } from '../lib/child';
 
-// IMAGE PATHS: change these lines if you rename or move the images
 const LOGO = require('../../assets/images/logo.png');
 const MONKEY = require('../../assets/images/monkey.png');
 
@@ -32,15 +31,12 @@ const ERROR = '#D93025';
 
 export default function ChildName() {
   const router = useRouter();
-  // from = 'select' when opened with "Add Child" on the Who's Reading? screen
   const { from } = useLocalSearchParams<{ from?: string }>();
   const addingMore = from === 'select';
 
   const [name, setName] = useState('');
   const [error, setError] = useState('');
 
-  // Back: if adding another child, go back to Who's Reading?.
-  // On the very first setup there is no screen to go back to, so offer to log out.
   const handleBack = () => {
     if (addingMore) {
       router.back();
@@ -59,7 +55,6 @@ export default function ChildName() {
     ]);
   };
 
-  // Android back button does the same as our back arrow
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       handleBack();

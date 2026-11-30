@@ -18,7 +18,6 @@ import { logOut } from '../lib/auth';
 import { avatarFor, type Child, saveChosenChild } from '../lib/child';
 import { supabase } from '../lib/supabase';
 
-// IMAGE PATHS: change this line if you rename or move the image
 const LOGO = require('../../assets/images/logo.png');
 
 const OUTLINE = [[-2, 0], [2, 0], [0, -2], [0, 2], [-2, -2], [2, -2], [-2, 2], [2, 2]];
@@ -31,8 +30,6 @@ export default function ChildSelect() {
   const [message, setMessage] = useState('');
   const [leaving, setLeaving] = useState(false);
 
-  // Load this parent's children each time the screen is shown.
-  // RLS makes sure only this parent's children come back.
   const loadChildren = useCallback(async () => {
     setLoading(true);
     setMessage('');
@@ -59,7 +56,6 @@ export default function ChildSelect() {
     }, [loadChildren])
   );
 
-  // This is a start screen: the Android back button does nothing here
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
     return () => sub.remove();
@@ -153,6 +149,14 @@ export default function ChildSelect() {
             >
               <Ionicons name="lock-closed" size={16} color={colors.navy} />
               <Text style={styles.linkText}>Parent Zone</Text>
+            </Pressable>
+
+            <Pressable
+              style={({ pressed }) => [styles.link, pressed && styles.pressed]}
+              onPress={() => router.push('/about')}
+            >
+              <Ionicons name="information-circle" size={18} color={colors.navy} />
+              <Text style={styles.linkText}>About</Text>
             </Pressable>
 
             <Pressable
@@ -272,7 +276,7 @@ const styles = StyleSheet.create({
     color: colors.brown,
   },
   spacer: { flex: 1, minHeight: 28 },
-  links: { flexDirection: 'row', justifyContent: 'center', gap: 12 },
+  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12 },
   link: {
     flexDirection: 'row',
     alignItems: 'center',

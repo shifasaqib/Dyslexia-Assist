@@ -16,10 +16,9 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, fonts } from '../constants/theme';
-import { getHomeRoute } from '../lib/auth';
+import { clearResetPending, getHomeRoute } from '../lib/auth';
 import { isNoInternet, isServerError, isTooManyRequests, supabase } from '../lib/supabase';
 
-// IMAGE PATHS: change this line if you rename or move the image
 const LOGO = require('../../assets/images/logo.png');
 
 const OUTLINE = [[-2, 0], [2, 0], [0, -2], [0, 2], [-2, -2], [2, -2], [-2, 2], [2, 2]];
@@ -73,7 +72,6 @@ export default function Login() {
         } else if (error.code === 'email_not_confirmed') {
           askToVerify(cleanEmail);
         } else if (error.code === 'invalid_credentials' || error.status === 400) {
-          // Same message for wrong email and wrong password (do not say which one).
           Alert.alert('Try again', 'Incorrect email or password.');
         } else if (isServerError(error)) {
           Alert.alert('Please try later', 'Something went wrong on our side. Please try again in a few minutes.');
@@ -83,7 +81,8 @@ export default function Login() {
         return;
       }
 
-      // Role check: doctor or parent? (comes from the database)
+      await clearResetPending();
+
       let route;
       try {
         route = await getHomeRoute(data.user.id);
@@ -99,14 +98,12 @@ export default function Login() {
         return;
       }
 
-      // replace: Back will not return to Login
       router.replace(route);
     } finally {
       setLoading(false);
     }
   };
 
-  // Email is not verified yet: offer to send a new code and open the OTP screen.
   const askToVerify = (cleanEmail: string) => {
     Alert.alert('Not verified yet', 'Please verify your email first.', [
       { text: 'Cancel', style: 'cancel' },
@@ -133,7 +130,7 @@ export default function Login() {
   };
 
   const handleForgot = () => {
-    Alert.alert('Coming soon', 'Password reset is coming soon.');
+    router.push('/forgot-password');
   };
 
   return (
